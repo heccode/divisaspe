@@ -1,6 +1,6 @@
 # DivisaPE
 
-Backend Spring Boot (Java 17, Apache Camel embebido, Spring Data JPA + MySQL) y frontend estatico en `frontend/`.
+Backend Spring Boot (Java 17, Apache Camel embebido, Spring Data JPA + MySQL) y frontend React + TypeScript (Vite) en `frontend/`.
 Las conversiones son referenciales (operacion simulada).
 
 ## Inicio rapido
@@ -9,7 +9,7 @@ Las conversiones son referenciales (operacion simulada).
 ./scripts/iniciar.sh     # MySQL (Docker) + backend :8080 + frontend :5500
 ```
 
-Abrir `http://localhost:5500`. Requiere Docker, Java 17 y Python 3.
+Abrir `http://localhost:5500`. Requiere Docker, Java 17 y Node 20+ (Python 3 solo para servir el build en contenedor).
 
 ## Ejecucion local
 
@@ -26,5 +26,5 @@ Frontend: ver `frontend/README.md`.
 
 - La consulta a BCRPData tiene timeouts cortos (3 s conexion, 6 s lectura) y hasta 3 intentos; si falla, la API responde 502 `BCRP_NO_DISPONIBLE`.
 - El backend necesita MySQL arriba para iniciar.
-- La consulta de RUC en SUNAT no esta integrada (`docs/LIMITACION_SUNAT.md`): el registro funciona con o sin RUC, que solo se valida por formato.
+- La consulta de RUC en SUNAT no esta integrada (no hay un servicio publico de consulta sin credenciales): el registro funciona con o sin RUC, que solo se valida por formato.
 - S01 puede ejecutarse como proceso aparte: `./scripts/run-todo.sh`.

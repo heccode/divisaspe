@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -25,20 +27,15 @@ import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
-import pe.edu.utp.divisas.exception.CredencialesInvalidasException;
-import pe.edu.utp.divisas.exception.DatosUsuarioInvalidosException;
-import pe.edu.utp.divisas.exception.PasswordActualIncorrectaException;
-import pe.edu.utp.divisas.exception.EmailDuplicadoException;
-import pe.edu.utp.divisas.model.AuthResponse;
-import pe.edu.utp.divisas.model.CambioPasswordRequest;
-import pe.edu.utp.divisas.model.LoginRequest;
-import pe.edu.utp.divisas.model.RegistroRequest;
-import pe.edu.utp.divisas.persistence.Usuario;
-import pe.edu.utp.divisas.persistence.UsuarioRepository;
-import pe.edu.utp.divisas.service.AuditoriaService;
-import pe.edu.utp.divisas.service.AuthService;
-import pe.edu.utp.divisas.service.UsuarioService;
-import pe.edu.utp.divisas.service.ValidacionService;
+import pe.edu.utp.divisas.transversales.ValidadorRuc;
+import pe.edu.utp.divisas.usuarios.ConsentimientoService;
+import pe.edu.utp.divisas.usuarios.DatosUsuarioInvalidosException;
+import pe.edu.utp.divisas.usuarios.EmailDuplicadoException;
+import pe.edu.utp.divisas.usuarios.EstadoCuenta;
+import pe.edu.utp.divisas.usuarios.RegistroRequest;
+import pe.edu.utp.divisas.usuarios.Usuario;
+import pe.edu.utp.divisas.usuarios.UsuarioRepository;
+import pe.edu.utp.divisas.usuarios.UsuarioService;
 
 class AuthServiceTest {
 
@@ -48,21 +45,31 @@ class AuthServiceTest {
     private final PasswordEncoder encoder = new BCryptPasswordEncoder(4);
     private final NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(CLAVE).macAlgorithm(MacAlgorithm.HS256).build();
     private UsuarioRepository repository;
+    private SesionService sesiones;
+    private ControlIntentosService intentos;
+    private ConsentimientoService consentimientos;
+    private VerificacionCorreoService verificacion;
     private AuthService auth;
 
     @BeforeEach
     void preparar() {
         repository = mock(UsuarioRepository.class);
         when(repository.saveAndFlush(any(Usuario.class))).thenAnswer(inv -> conId(inv.getArgument(0), 9L));
-        UsuarioService usuarios = new UsuarioService(repository, mock(ValidacionService.class));
+        sesiones = mock(SesionService.class);
+        intentos = mock(ControlIntentosService.class);
+        consentimientos = mock(ConsentimientoService.class);
+        verificacion = mock(VerificacionCorreoService.class);
+        EventoSeguridadService eventos = mock(EventoSeguridadService.class);
+        UsuarioService usuarios = new UsuarioService(repository, mock(ValidadorRuc.class), verificacion, eventos);
         JwtService jwt = new JwtService(new NimbusJwtEncoder(new ImmutableSecret<>(CLAVE)), 60);
-        auth = new AuthService(usuarios, repository, encoder, jwt, mock(AuditoriaService.class));
+        auth = new AuthService(usuarios, repository, encoder, jwt, sesiones, intentos, consentimientos, verificacion,
+                eventos);
     }
 
     @Test
     void registrarGuardaHashYEmiteTokenDelUsuario() {
         AuthResponse r = auth.registrar(new RegistroRequest("Lucia Quispe Flores", " Lucia.Quispe@Gmail.com ",
-                "clave1234", null));
+                "clave1234", null, true, false));
 
         ArgumentCaptor<Usuario> guardado = ArgumentCaptor.forClass(Usuario.class);
         verify(repository).saveAndFlush(guardado.capture());
@@ -72,14 +79,19 @@ class AuthServiceTest {
 
         Jwt token = decoder.decode(r.token());
         assertEquals("9", token.getSubject());
+        assertEquals("CLIENTE", token.getClaimAsString("rol"));
         assertEquals("Bearer", r.tipo());
+        assertEquals(EstadoCuenta.PENDIENTE_VERIFICACION, r.usuario().estado());
+        verify(sesiones).registrar(eq(token.getId()), eq(9L), any());
+        verify(consentimientos).registrarAlta(9L, false);
+        verify(verificacion).enviar(9L, "lucia.quispe@gmail.com", "Lucia Quispe Flores");
     }
 
     @Test
     void registrarConEmailExistenteFalla() {
         when(repository.existsByEmail("lucia.quispe@gmail.com")).thenReturn(true);
         assertThrows(EmailDuplicadoException.class, () -> auth.registrar(
-                new RegistroRequest("Lucia Quispe Flores", "lucia.quispe@gmail.com", "clave1234", null)));
+                new RegistroRequest("Lucia Quispe Flores", "lucia.quispe@gmail.com", "clave1234", null, true, false)));
     }
 
     @Test
@@ -88,6 +100,48 @@ class AuthServiceTest {
         AuthResponse r = auth.iniciarSesion(new LoginRequest("LUCIA.quispe@gmail.com", "clave1234"));
         assertEquals("9", decoder.decode(r.token()).getSubject());
         assertEquals("lucia.quispe@gmail.com", r.usuario().email());
+        verify(intentos).registrarExito(any());
+    }
+
+    @Test
+    void loginIncorrectoCuentaElIntentoFallido() {
+        Usuario u = usuarioExistente("clave1234");
+        assertThrows(CredencialesInvalidasException.class,
+                () -> auth.iniciarSesion(new LoginRequest("lucia.quispe@gmail.com", "otraClave99")));
+        verify(intentos).registrarFallo(u);
+        verify(sesiones, never()).registrar(any(), any(), any());
+    }
+
+    @Test
+    void cuentaBloqueadaConContrasenaCorrectaSeRechazaSinEmitirToken() {
+        Usuario u = usuarioExistente("clave1234");
+        u.cambiarEstado(EstadoCuenta.BLOQUEADA);
+        assertThrows(CuentaNoDisponibleException.class,
+                () -> auth.iniciarSesion(new LoginRequest("lucia.quispe@gmail.com", "clave1234")));
+        verify(sesiones, never()).registrar(any(), any(), any());
+    }
+
+    @Test
+    void cuentaBloqueadaConContrasenaIncorrectaNoRevelaElEstado() {
+        Usuario u = usuarioExistente("clave1234");
+        u.cambiarEstado(EstadoCuenta.INACTIVA);
+        assertThrows(CredencialesInvalidasException.class,
+                () -> auth.iniciarSesion(new LoginRequest("lucia.quispe@gmail.com", "otraClave99")));
+    }
+
+    @Test
+    void cuentaConIntentosAgotadosSeRechazaAntesDeComprobarLaContrasena() {
+        Usuario u = usuarioExistente("clave1234");
+        org.mockito.Mockito.doThrow(new DemasiadosIntentosException(15)).when(intentos).verificarDisponible(u);
+        assertThrows(DemasiadosIntentosException.class,
+                () -> auth.iniciarSesion(new LoginRequest("lucia.quispe@gmail.com", "clave1234")));
+        verify(sesiones, never()).registrar(any(), any(), any());
+    }
+
+    @Test
+    void cerrarSesionRevocaElTokenActual() {
+        auth.cerrarSesion(9L, "jti-actual");
+        verify(sesiones).revocar("jti-actual");
     }
 
     @Test
@@ -99,7 +153,7 @@ class AuthServiceTest {
 
     @Test
     void loginConCorreoInexistenteFalla() {
-        when(repository.findByEmail(anyString())).thenReturn(Optional.empty());
+        when(repository.bloquearPorEmail(anyString())).thenReturn(Optional.empty());
         assertThrows(CredencialesInvalidasException.class,
                 () -> auth.iniciarSesion(new LoginRequest("nadie@gmail.com", "clave1234")));
     }
@@ -107,7 +161,7 @@ class AuthServiceTest {
     @Test
     void loginDeUsuarioSinContrasenaFalla() {
         Usuario antiguo = conId(new Usuario("Marco Rojas Vega", "marco.rojas@gmail.com", null, null), 3L);
-        when(repository.findByEmail("marco.rojas@gmail.com")).thenReturn(Optional.of(antiguo));
+        when(repository.bloquearPorEmail("marco.rojas@gmail.com")).thenReturn(Optional.of(antiguo));
         assertThrows(CredencialesInvalidasException.class,
                 () -> auth.iniciarSesion(new LoginRequest("marco.rojas@gmail.com", "clave1234")));
     }
@@ -115,7 +169,7 @@ class AuthServiceTest {
     @Test
     void tokenAlteradoOExpiradoNoSeAcepta() {
         AuthResponse r = auth.registrar(new RegistroRequest("Lucia Quispe Flores", "lucia.quispe@gmail.com",
-                "clave1234", null));
+                "clave1234", null, true, false));
         String alterado = r.token().substring(0, r.token().length() - 2) + "xx";
         assertThrows(Exception.class, () -> decoder.decode(alterado));
     }
@@ -123,32 +177,33 @@ class AuthServiceTest {
     @Test
     void cambiarPasswordGuardaUnHashNuevo() {
         Usuario u = usuarioExistente("clave1234");
-        when(repository.findById(9L)).thenReturn(Optional.of(u));
-        auth.cambiarPassword(9L, new CambioPasswordRequest("clave1234", "nueva5678"));
-        assertTrue(encoder.matches("nueva5678", u.getPasswordHash()));
+        when(repository.bloquearPorId(9L)).thenReturn(Optional.of(u));
+        auth.cambiarPassword(9L, "jti-actual", new CambioPasswordRequest("clave1234", "nueva56789"));
+        assertTrue(encoder.matches("nueva56789", u.getPasswordHash()));
         verify(repository).save(u);
+        verify(sesiones).revocarDelUsuario(9L, "jti-actual");
     }
 
     @Test
     void cambiarPasswordConActualIncorrectaFalla() {
         Usuario u = usuarioExistente("clave1234");
-        when(repository.findById(9L)).thenReturn(Optional.of(u));
+        when(repository.bloquearPorId(9L)).thenReturn(Optional.of(u));
         assertThrows(PasswordActualIncorrectaException.class,
-                () -> auth.cambiarPassword(9L, new CambioPasswordRequest("equivocada1", "nueva5678")));
+                () -> auth.cambiarPassword(9L, "jti-actual", new CambioPasswordRequest("equivocada1", "nueva56789")));
         assertTrue(encoder.matches("clave1234", u.getPasswordHash()));
     }
 
     @Test
     void cambiarPasswordPorLaMismaFalla() {
         Usuario u = usuarioExistente("clave1234");
-        when(repository.findById(9L)).thenReturn(Optional.of(u));
+        when(repository.bloquearPorId(9L)).thenReturn(Optional.of(u));
         assertThrows(DatosUsuarioInvalidosException.class,
-                () -> auth.cambiarPassword(9L, new CambioPasswordRequest("clave1234", "clave1234")));
+                () -> auth.cambiarPassword(9L, "jti-actual", new CambioPasswordRequest("clave1234", "clave1234")));
     }
 
     private Usuario usuarioExistente(String password) {
         Usuario u = conId(new Usuario("Lucia Quispe Flores", "lucia.quispe@gmail.com", null, encoder.encode(password)), 9L);
-        when(repository.findByEmail("lucia.quispe@gmail.com")).thenReturn(Optional.of(u));
+        when(repository.bloquearPorEmail("lucia.quispe@gmail.com")).thenReturn(Optional.of(u));
         return u;
     }
 

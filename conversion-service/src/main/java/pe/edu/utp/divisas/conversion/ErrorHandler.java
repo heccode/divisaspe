@@ -9,8 +9,8 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import pe.edu.utp.divisas.exception.InvalidConversionException;
-import pe.edu.utp.divisas.model.ApiError;
+import pe.edu.utp.divisas.divisas.InvalidConversionException;
+import pe.edu.utp.divisas.transversales.ApiError;
 
 @RestControllerAdvice
 public class ErrorHandler {

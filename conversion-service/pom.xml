@@ -54,14 +54,14 @@
                 <configuration>
                     <includes>
                         <include>pe/edu/utp/divisas/conversion/**</include>
-                        <include>pe/edu/utp/divisas/service/ConversionPort.java</include>
-                        <include>pe/edu/utp/divisas/service/ConversionService.java</include>
-                        <include>pe/edu/utp/divisas/exception/InvalidConversionException.java</include>
-                        <include>pe/edu/utp/divisas/model/Moneda.java</include>
-                        <include>pe/edu/utp/divisas/model/TipoCambio.java</include>
-                        <include>pe/edu/utp/divisas/model/ResultadoConversion.java</include>
-                        <include>pe/edu/utp/divisas/model/CalculoConversionRequest.java</include>
-                        <include>pe/edu/utp/divisas/model/ApiError.java</include>
+                        <include>pe/edu/utp/divisas/divisas/ConversionPort.java</include>
+                        <include>pe/edu/utp/divisas/divisas/ConversionService.java</include>
+                        <include>pe/edu/utp/divisas/divisas/InvalidConversionException.java</include>
+                        <include>pe/edu/utp/divisas/divisas/Moneda.java</include>
+                        <include>pe/edu/utp/divisas/mercado/TipoCambio.java</include>
+                        <include>pe/edu/utp/divisas/divisas/ResultadoConversion.java</include>
+                        <include>pe/edu/utp/divisas/divisas/CalculoConversionRequest.java</include>
+                        <include>pe/edu/utp/divisas/transversales/ApiError.java</include>
                     </includes>
                 </configuration>
             </plugin>

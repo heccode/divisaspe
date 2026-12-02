@@ -7,10 +7,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import pe.edu.utp.divisas.model.CalculoConversionRequest;
-import pe.edu.utp.divisas.model.ResultadoConversion;
-import pe.edu.utp.divisas.model.TipoCambio;
-import pe.edu.utp.divisas.service.ConversionService;
+import pe.edu.utp.divisas.divisas.CalculoConversionRequest;
+import pe.edu.utp.divisas.divisas.ConversionService;
+import pe.edu.utp.divisas.divisas.ResultadoConversion;
+import pe.edu.utp.divisas.mercado.TipoCambio;
 
 @RestController
 @RequestMapping("/api/v1/conversion")

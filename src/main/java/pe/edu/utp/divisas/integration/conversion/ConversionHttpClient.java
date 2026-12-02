@@ -9,14 +9,13 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
-import pe.edu.utp.divisas.exception.InvalidConversionException;
-import pe.edu.utp.divisas.exception.ServicioConversionNoDisponibleException;
-import pe.edu.utp.divisas.model.ApiError;
-import pe.edu.utp.divisas.model.CalculoConversionRequest;
-import pe.edu.utp.divisas.model.Moneda;
-import pe.edu.utp.divisas.model.ResultadoConversion;
-import pe.edu.utp.divisas.model.TipoCambio;
-import pe.edu.utp.divisas.service.ConversionPort;
+import pe.edu.utp.divisas.divisas.CalculoConversionRequest;
+import pe.edu.utp.divisas.divisas.ConversionPort;
+import pe.edu.utp.divisas.divisas.InvalidConversionException;
+import pe.edu.utp.divisas.divisas.Moneda;
+import pe.edu.utp.divisas.divisas.ResultadoConversion;
+import pe.edu.utp.divisas.mercado.TipoCambio;
+import pe.edu.utp.divisas.transversales.ApiError;
 
 @Component
 @ConditionalOnExpression("!'${conversion.remote.url:}'.isEmpty()")

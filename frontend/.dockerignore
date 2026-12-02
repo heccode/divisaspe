@@ -1,3 +1,4 @@
-Dockerfile
-.dockerignore
-README.md
+node_modules
+dist
+legacy
+.env*

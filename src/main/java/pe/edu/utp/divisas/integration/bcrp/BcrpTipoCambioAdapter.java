@@ -5,16 +5,22 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
-import pe.edu.utp.divisas.exception.BcrpUnavailableException;
-import pe.edu.utp.divisas.exception.NoProcessableExchangeRateException;
-import pe.edu.utp.divisas.model.TipoCambio;
+import pe.edu.utp.divisas.mercado.FuenteTasa;
+import pe.edu.utp.divisas.mercado.NoProcessableExchangeRateException;
+import pe.edu.utp.divisas.mercado.RangoFechas;
+import pe.edu.utp.divisas.mercado.TasaOficial;
+import pe.edu.utp.divisas.mercado.TipoCambio;
 
 @Component
 public class BcrpTipoCambioAdapter {
@@ -44,7 +50,15 @@ public class BcrpTipoCambioAdapter {
     }
 
     public TipoCambio obtenerTipoCambio() {
-        String path = properties.consultaPath();
+        return consultarConReintento(properties.consultaPath(), this::normalizar);
+    }
+
+    // Tasas diarias del rango, en orden cronologico; los dias sin dato ("n.d.") se omiten.
+    public List<TasaOficial> obtenerSerie(RangoFechas rango) {
+        return consultarConReintento(properties.consultaPath(rango.desde(), rango.hasta()), this::normalizarSerie);
+    }
+
+    private <T> T consultarConReintento(String path, Function<String, T> normalizador) {
         BcrpUnavailableException ultimo = null;
         // El proveedor a veces responde una pagina HTML intermedia en lugar del JSON; se reintenta.
         long inicio = System.currentTimeMillis();
@@ -56,10 +70,7 @@ public class BcrpTipoCambioAdapter {
                 if (cuerpo == null || !cuerpo.stripLeading().startsWith("{")) {
                     throw new BcrpUnavailableException("BCRPData no devolvio un cuerpo JSON.");
                 }
-                TipoCambio tipoCambio = normalizar(cuerpo);
-                log.info("Tipo de cambio normalizado: fecha={} compra={} venta={}",
-                        tipoCambio.fechaReferencia(), tipoCambio.compra(), tipoCambio.venta());
-                return tipoCambio;
+                return normalizador.apply(cuerpo);
             } catch (RestClientException e) {
                 ultimo = new BcrpUnavailableException("No fue posible consultar BCRPData.", e);
             } catch (BcrpUnavailableException e) {
@@ -113,12 +124,46 @@ public class BcrpTipoCambioAdapter {
             BigDecimal venta = parsearNumero(valores.get(1).asText());
             LocalDate fecha = parsearFecha(periodo.path("name").asText());
             if (compra != null && venta != null && fecha != null) {
+                log.info("Tipo de cambio normalizado: fecha={} compra={} venta={}", fecha, compra, venta);
                 return new TipoCambio(fecha, compra, venta, FUENTE);
             }
             log.debug("Periodo '{}' descartado (no procesable)", periodo.path("name").asText());
         }
         throw new NoProcessableExchangeRateException(
                 "BCRPData respondio, pero ningun periodo tiene compra y venta numericas.");
+    }
+
+    List<TasaOficial> normalizarSerie(String json) {
+        JsonNode periodos = leerPeriodos(json);
+        List<TasaOficial> tasas = new ArrayList<>();
+        for (JsonNode periodo : periodos) {
+            JsonNode valores = periodo.path("values");
+            if (!valores.isArray() || valores.size() < 2) {
+                continue;
+            }
+            BigDecimal compra = parsearNumero(valores.get(0).asText());
+            BigDecimal venta = parsearNumero(valores.get(1).asText());
+            LocalDate fecha = parsearFecha(periodo.path("name").asText());
+            if (compra != null && venta != null && fecha != null) {
+                tasas.add(new TasaOficial(FuenteTasa.BCRP, fecha, compra, venta, null));
+            }
+        }
+        tasas.sort(Comparator.comparing(TasaOficial::fecha));
+        return tasas;
+    }
+
+    private JsonNode leerPeriodos(String json) {
+        JsonNode raiz;
+        try {
+            raiz = objectMapper.readTree(json);
+        } catch (JsonProcessingException e) {
+            throw new BcrpUnavailableException("BCRPData devolvio un cuerpo que no es JSON valido.", e);
+        }
+        JsonNode periodos = raiz == null ? null : raiz.path("periods");
+        if (periodos == null || !periodos.isArray()) {
+            throw new BcrpUnavailableException("BCRPData devolvio una respuesta sin periodos.");
+        }
+        return periodos;
     }
 
     private static BigDecimal parsearNumero(String texto) {

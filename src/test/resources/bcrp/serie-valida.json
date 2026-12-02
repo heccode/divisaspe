@@ -1,0 +1,7 @@
+{"config":{"title":"Tipo de cambio","series":[{"name":"Tipo de cambio - TC Sistema bancario SBS (S/ por US$) - Compra","dec":"3"},{"name":"Tipo de cambio - TC Sistema bancario SBS (S/ por US$) - Venta","dec":"3"}]},"periods":[
+{"name":"30.Nov.26","values":["3.462","3.473"]},
+{"name":"25.Nov.26","values":["3.49","3.496"]},
+{"name":"26.Nov.26","values":["3.47","3.484"]},
+{"name":"27.Nov.26","values":["3.455","3.465"]},
+{"name":"01.Dic.26","values":["3.468","3.476"]},
+{"name":"02.Dic.26","values":["n.d.","n.d."]}]}

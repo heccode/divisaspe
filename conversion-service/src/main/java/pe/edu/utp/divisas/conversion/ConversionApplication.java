@@ -3,7 +3,7 @@ package pe.edu.utp.divisas.conversion;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
-import pe.edu.utp.divisas.service.ConversionService;
+import pe.edu.utp.divisas.divisas.ConversionService;
 
 @SpringBootApplication
 public class ConversionApplication {

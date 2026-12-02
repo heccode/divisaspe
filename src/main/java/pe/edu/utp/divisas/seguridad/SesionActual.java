@@ -1,8 +1,6 @@
 package pe.edu.utp.divisas.seguridad;
 
 import org.springframework.security.oauth2.jwt.Jwt;
-import pe.edu.utp.divisas.exception.AccesoDenegadoException;
-import pe.edu.utp.divisas.exception.NoAutenticadoException;
 
 public final class SesionActual {
 
@@ -20,5 +18,12 @@ public final class SesionActual {
         if (!usuarioId(jwt).equals(usuarioId)) {
             throw new AccesoDenegadoException();
         }
+    }
+
+    public static String sesionId(Jwt jwt) {
+        if (jwt == null) {
+            throw new NoAutenticadoException();
+        }
+        return jwt.getId();
     }
 }

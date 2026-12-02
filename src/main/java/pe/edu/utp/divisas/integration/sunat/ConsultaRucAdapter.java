@@ -1,7 +1,6 @@
 package pe.edu.utp.divisas.integration.sunat;
 
 import org.springframework.stereotype.Component;
-import pe.edu.utp.divisas.exception.SunatNoIntegradoException;
 
 @Component
 public class ConsultaRucAdapter {

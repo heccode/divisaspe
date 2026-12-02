@@ -24,6 +24,19 @@ seguridad:
     expiracion-minutos: ${JWT_EXPIRACION_MINUTOS:480}
   cors:
     origenes: ${CORS_ORIGENES:http://localhost:*,http://127.0.0.1:*}
+  login:
+    max-intentos: ${LOGIN_MAX_INTENTOS:5}
+    bloqueo-minutos: ${LOGIN_BLOQUEO_MINUTOS:15}
+  tokens:
+    verificacion-horas: ${TOKEN_VERIFICACION_HORAS:24}
+    recuperacion-minutos: ${TOKEN_RECUPERACION_MINUTOS:30}
+  correo:
+    modo: ${CORREO_MODO:ninguno}
+    url-frontend: ${FRONTEND_URL:http://localhost:5500}
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
+    nombre: ${ADMIN_NOMBRE:Administrador}
 
 conversion:
   remote:
@@ -38,3 +51,41 @@ bcrp:
   series:
     compra: PD04639PD
     venta: PD04640PD
+
+treasury:
+  base-url: https://api.fiscaldata.treasury.gov/services/api/fiscal_service
+  moneda-pais: Peru-Sol
+
+mercado:
+  frescura:
+    bcrp-dias: ${MERCADO_BCRP_DIAS_FRESCURA:4}
+    tesoro-dias: ${MERCADO_TESORO_DIAS_FRESCURA:140}
+  respaldo:
+    bcrp-dias: ${MERCADO_BCRP_DIAS_RESPALDO:7}
+    tesoro-dias: ${MERCADO_TESORO_DIAS_RESPALDO:200}
+  sincronizacion:
+    ttl-minutos: ${MERCADO_SYNC_TTL_MINUTOS:360}
+    ventana-bcrp-dias: 400
+    ventana-tesoro-dias: 1830
+    al-iniciar: ${MERCADO_SYNC_AL_INICIAR:true}
+
+# Politica simulada de la casa de cambio: valores iniciales; luego se administra por /api/v1/admin/politica-precios.
+precios:
+  inicial:
+    margen-compra-pct: ${PRECIOS_MARGEN_COMPRA_PCT:0.60}
+    margen-venta-pct: ${PRECIOS_MARGEN_VENTA_PCT:0.60}
+    comision-pct: ${PRECIOS_COMISION_PCT:0.25}
+    comision-minima-usd: ${PRECIOS_COMISION_MINIMA_USD:1.00}
+    comision-minima-pen: ${PRECIOS_COMISION_MINIMA_PEN:3.00}
+    limite-minimo-usd: ${PRECIOS_LIMITE_MINIMO_USD:10}
+    limite-maximo-usd: ${PRECIOS_LIMITE_MAXIMO_USD:10000}
+    limite-minimo-pen: ${PRECIOS_LIMITE_MINIMO_PEN:35}
+    limite-maximo-pen: ${PRECIOS_LIMITE_MAXIMO_PEN:35000}
+
+cotizaciones:
+  vigencia-segundos: ${COTIZACION_VIGENCIA_SEGUNDOS:300}
+  barrido-segundos: ${COTIZACION_BARRIDO_SEGUNDOS:60}
+
+ordenes:
+  plazo-pago-minutos: ${ORDEN_PLAZO_PAGO_MINUTOS:30}
+  barrido-segundos: ${ORDEN_BARRIDO_SEGUNDOS:60}
